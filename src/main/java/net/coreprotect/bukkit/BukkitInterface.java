@@ -14,10 +14,15 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Sign;
+import org.bukkit.block.Skull;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Arrow;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Painting;
 import org.bukkit.entity.Player;
@@ -67,6 +72,8 @@ public interface BukkitInterface {
      */
     int getMinHeight(World world);
 
+    boolean isUltraWarm(World world);
+
     /**
      * Gets the legacy block ID for a material.
      * 
@@ -111,6 +118,20 @@ public interface BukkitInterface {
      * @return The block data, or null if unsupported/unavailable
      */
     BlockData createBlockDataFromString(String blockData);
+
+    default String getSkullProfileOwner(Skull skull) {
+        return null;
+    }
+
+    default void setSkullProfileOwner(Skull skull, String name) {
+    }
+
+    default String getSkullSkin(Skull skull) {
+        return null;
+    }
+
+    default void setSkullSkin(Skull skull, String skin) {
+    }
 
     // --------------------------------------------------------------------------
     // Material type checking methods
@@ -212,6 +233,8 @@ public interface BukkitInterface {
      */
     Material getPlantSeeds(Material material);
 
+    boolean isSingleBlockPitcherCrop(BlockData blockData);
+
     // --------------------------------------------------------------------------
     // Item and inventory methods
     // --------------------------------------------------------------------------
@@ -279,6 +302,10 @@ public interface BukkitInterface {
      */
     ItemStack getArrowMeta(Arrow arrow, ItemStack itemStack);
 
+    ItemStack getArrowItem(AbstractArrow arrow);
+
+    LivingEntity getFireworkRider(Firework firework);
+
     // --------------------------------------------------------------------------
     // Entity methods
     // --------------------------------------------------------------------------
@@ -291,6 +318,12 @@ public interface BukkitInterface {
      * @return true when entity data is ready
      */
     boolean isChunkEntitiesLoaded(Chunk chunk);
+
+    String getBoatVariant(Boat boat);
+
+    void setBoatVariant(Boat boat, String variant);
+
+    EntityType resolveStoredBoatType(boolean chest, String variant);
 
     /**
      * Gets metadata from a living entity.
@@ -384,7 +417,7 @@ public interface BukkitInterface {
      *            The material
      * @return The frame class
      */
-    Class<?> getFrameClass(Material material);
+    Class<? extends ItemFrame> getFrameClass(Material material);
 
     /**
      * Spawns an entity, running a function on it before it is added to the world.
@@ -404,6 +437,8 @@ public interface BukkitInterface {
     // --------------------------------------------------------------------------
     // Sign methods
     // --------------------------------------------------------------------------
+
+    void sendSignUpdate(Player player, Location location, Sign sign);
 
     /**
      * Checks if a sign is glowing.
