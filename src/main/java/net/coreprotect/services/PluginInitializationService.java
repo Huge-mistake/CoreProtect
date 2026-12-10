@@ -11,6 +11,7 @@ import net.coreprotect.CoreProtect;
 import net.coreprotect.command.CommandHandler;
 import net.coreprotect.command.PurgeCommand;
 import net.coreprotect.command.TabHandler;
+import net.coreprotect.command.ui.UiBootstrap;
 import net.coreprotect.config.Config;
 import net.coreprotect.config.ConfigHandler;
 import net.coreprotect.consumer.Consumer;
@@ -89,7 +90,8 @@ public class PluginInitializationService {
             Consumer.initialize();
             DuckDBRecovery.install(runtime);
 
-            // Register commands
+            // Register commands and UI openers
+            UiBootstrap.registerAll();
             registerCommands(plugin);
 
             // Ensure data directory exists
@@ -98,47 +100,48 @@ public class PluginInitializationService {
             // Initialize configuration
             start = ConfigHandler.performInitialization(true);
             if (start) {
-                runtime.markEnabled();
                 new ListenerHandler(plugin);
+
+                // Start background services
+                startBackgroundServices(plugin);
+
+                runtime.markEnabled();
+
+                // Display startup messages
+                displayStartupMessages(plugin);
+
+                // Start metrics
+                enableMetrics(plugin);
             }
             else {
-                EntitySpawnTracking.clearSession();
-                DuckDBRecovery.shutdown(runtime);
-                runtime.markEnableFailed();
-                ErrorReporter.abortOnStartupFailure();
-                CoreProtectRuntime.unbindActive(runtime);
+                cleanupFailedStartup(runtime);
             }
         }
         catch (Exception e) {
             ErrorReporter.report(e);
-            EntitySpawnTracking.clearSession();
-            DuckDBRecovery.shutdown(runtime);
-            runtime.markEnableFailed();
-            ErrorReporter.abortOnStartupFailure();
-            CoreProtectRuntime.unbindActive(runtime);
+            cleanupFailedStartup(runtime);
             return false;
         }
         catch (Error e) {
-            EntitySpawnTracking.clearSession();
-            DuckDBRecovery.shutdown(runtime);
-            runtime.markEnableFailed();
-            ErrorReporter.abortOnStartupFailure();
-            CoreProtectRuntime.unbindActive(runtime);
+            cleanupFailedStartup(runtime);
             throw e;
         }
 
-        if (start) {
-            // Display startup messages
-            displayStartupMessages(plugin);
-
-            // Start background services
-            startBackgroundServices(plugin);
-
-            // Start metrics
-            enableMetrics(plugin);
-        }
-
         return start;
+    }
+
+    private static void cleanupFailedStartup(CoreProtectRuntime runtime) {
+        EntitySpawnTracking.clearSession();
+        DuckDBRecovery.shutdown(runtime);
+        runtime.markEnableFailed();
+        Extensions.stopBackgroundService();
+        TickTimeMonitor.shutdown();
+        CacheHandler.stopThread(2000L);
+        NetworkHandler.stopThreads(2000L);
+        UpdateCheckService.reset();
+        BaseInspector.shutdown();
+        ErrorReporter.abortOnStartupFailure();
+        CoreProtectRuntime.unbindActive(runtime);
     }
 
     /**
@@ -220,8 +223,8 @@ public class PluginInitializationService {
         // Start inspector lookup threads
         BaseInspector.startLookups();
 
-        Consumer.startConsumer();
         EntitySpawnTracking.initializeLoadedEntities();
+        Consumer.startConsumer();
         Extensions.startBackgroundService();
     }
 
@@ -235,7 +238,7 @@ public class PluginInitializationService {
         try {
             metrics = new Metrics(plugin, 2876);
         }
-        catch (Exception e) {
+        catch (Exception | LinkageError e) {
             // Failed to connect to bStats server or something else went wrong
         }
     }

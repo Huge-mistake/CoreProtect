@@ -68,12 +68,14 @@ import net.coreprotect.CoreProtect;
 import net.coreprotect.bukkit.BukkitAdapter;
 import net.coreprotect.command.CommandHandler;
 import net.coreprotect.command.CommandThrottle;
+import net.coreprotect.command.ui.UiTokenStore;
 import net.coreprotect.consumer.Consumer;
 import net.coreprotect.consumer.Queue;
 import net.coreprotect.consumer.process.Process;
 import net.coreprotect.database.ConsumerWriteBatch;
 import net.coreprotect.database.ConsumerWriteBatch.ReferenceKind;
 import net.coreprotect.database.Database;
+import net.coreprotect.database.DatabaseFilesystemWarning;
 import net.coreprotect.database.DatabaseMappingCache;
 import net.coreprotect.database.DatabaseType;
 import net.coreprotect.database.DuckDBNativeSupport;
@@ -139,7 +141,7 @@ public class ConfigHandler {
     public static final String JAVA_VERSION = "11.0";
     public static final String MINECRAFT_VERSION = "1.16.5";
     public static final String PATCH_VERSION = "25.0";
-    public static final String LATEST_VERSION = "26.3";
+    public static final String LATEST_VERSION = "26.4";
     private static final String DEFAULT_SQLITE_DATABASE = "database.db";
     private static final String DEFAULT_DUCKDB_DATABASE = "database.duckdb";
     private static final Pattern TABLE_PREFIX_PATTERN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
@@ -1857,6 +1859,9 @@ public class ConfigHandler {
         properties.setProperty("characterEncoding", "UTF-8");
         properties.setProperty("connectionCollation", "utf8mb4_unicode_ci");
         properties.setProperty("connectTimeout", "10000");
+        properties.setProperty("allowLoadLocalInfile", "false");
+        properties.setProperty("allowUrlInLocalInfile", "false");
+        properties.setProperty("autoDeserialize", "false");
         properties.setProperty("allowPublicKeyRetrieval",
                 Boolean.toString(global != null && global.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL));
         if (global != null && global.ENABLE_SSL) {
@@ -1951,6 +1956,16 @@ public class ConfigHandler {
                     }
                     finally {
                         duckDBFallbackAllowed = false;
+                    }
+                }
+
+                String configuredFile = ConfigHandler.databaseType.isDuckDB() ? ConfigHandler.duckdb : ConfigHandler.sqlite;
+                if (configuredFile != null && !configuredFile.isBlank()) {
+                    try {
+                        DatabaseFilesystemWarning.warnIfUnsupported(ConfigHandler.databaseType, resolveDatabasePath(configuredFile));
+                    }
+                    catch (InvalidPathException ignored) {
+                        // Invalid paths are handled during connection initialization
                     }
                 }
 
@@ -3530,6 +3545,7 @@ public class ConfigHandler {
             lookupEntityInteraction.remove(playerName);
         }
         CommandThrottle.forgetPlayer(playerName);
+        UiTokenStore.clearPlayer(playerName);
         entityBlockMapper.remove(playerName);
     }
 
@@ -3562,6 +3578,7 @@ public class ConfigHandler {
         }
         clearRollbackSessions();
         CommandThrottle.clear();
+        UiTokenStore.clearAll();
         entityBlockMapper.clear();
         hopperAbort.clear();
         hopperSuccess.clear();

@@ -85,7 +85,7 @@ public class BlockLookup {
             if (entitySpawnRowId == null) {
                 String placedEntityTypes = placedEntityTypeIds();
                 String placedEntityPredicate = ConfigHandler.databaseType.isDuckDB()
-                        ? "list_contains([" + placedEntityTypes + "],type)"
+                        ? "list_position([" + placedEntityTypes + "],type) IS NOT NULL"
                         : "type IN(" + placedEntityTypes + ")";
                 String actionPredicate = "(action IN(" + LookupActions.BLOCK_BREAK + "," + LookupActions.BLOCK_PLACE + "," + LookupActions.ENTITY_SPAWN + ") OR (action=" + LookupActions.ENTITY_KILL + " AND " + placedEntityPredicate + "))";
                 where = LocationQuery.predicate("wid", " = " + worldId) + " AND " + LocationQuery.predicate("x", " = " + x) + " AND " + LocationQuery.predicate("z", " = " + z) + " AND y = " + y + " AND " + actionPredicate + " AND time >= " + checkTime;
@@ -219,7 +219,7 @@ public class BlockLookup {
             String name = ConfigHandler.sessionIdentity(commandSender);
             String history = x + "." + y + "." + z + "." + worldId + ".0." + limit + (entitySpawnRowId == null ? "" : "." + entitySpawnRowId);
             long updatedAt = ConfigHandler.nextSessionTimestamp();
-            InspectSessionStore.InspectSession inspectSession = new InspectSessionStore.InspectSession(2, x, y, z, worldId, x, y, z, page, limit, entitySpawnRowId, history, updatedAt);
+            InspectSessionStore.InspectSession inspectSession = new InspectSessionStore.InspectSession(2, x, y, z, worldId, x, y, z, page, limit, entitySpawnRowId, history, updatedAt, count);
             LookupThrottle.publish(name, () -> {
                 if (!ConfigHandler.inspectSessionStore().putIfCurrent(inspectGeneration, name, inspectSession)) {
                     return;
